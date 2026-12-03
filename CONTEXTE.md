@@ -336,6 +336,18 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
 - Tâche sur une plage de jours : `debut` / `fin` (« Du … au … » dans les détails, affiché « 12 nov. → 15 nov. » sur la ligne).
   Remplis tout seuls au 1er passage hors « à faire » / à « terminée » s'ils sont vides.
 
+## Synthèses de Claude Code → journal (03/12)
+- Ana travaille avec Claude Code au taf. Sur « synthèse », il écrit `journal/AAAA-MM-JJ.md` dans son dépôt privé
+  `fausatu/atelier-fichiers` (clone séparé `~/atelier-fichiers`, commandes `git -C`). Le prompt est dans son `~/.claude/CLAUDE.md`
+  PERSO, pas dans le repo de l'entreprise. Format : frontmatter `date`, `mission` + `## Fait`, `## Appris`, `## Bloqué`, `## Notions` (une ligne, virgules).
+- `parseSynthese` (rubriques reconnues sans accents, « rien » = vide), `applySynthese` : entrée du jour (id `jsyn-<date>` si créée,
+  pour éviter les doublons entre appareils ; pas recréée si Ana l'a supprimée), `synthMerge` complète sans écraser (remplace la
+  dernière synthèse importée `j.synthImp`, sinon ajoute à la suite), notions fusionnées, mission reliée si le titre correspond
+  sinon ligne « **Mission :** ».
+- Version Pages : `synthJournalSync` lit `ghf.repo/journal/` après `gistPull` au démarrage et au retour sur l'onglet (5 min mini),
+  saute les fichiers déjà importés (`j.synthSha`). Partout : `synthBox()` en haut du Journal = « Coller une synthèse » (form
+  `synthPaste`, date du sélecteur si le texte n'en a pas) + « Récupérer depuis GitHub » (`synthFetch`).
+
 ## Prochaines fonctionnalités validées par Ana (dans cet ordre)
 1. ~~Notes par module~~ : fait (voir ci-dessus).
 2. **Espace « Mes cours » (école)** — étape 1 faite (voir ci-dessus). Étape 2 faite aussi (fichiers, Ma semaine, emploi du temps ; réimporter l'emploi du temps après le 02/01/2027). Idée suivante possible : TD / cartes générés par Claude depuis les fichiers et notes d'un cours. — PAS seulement du code : management de projet, anglais, UX/UI, etc.
