@@ -2384,6 +2384,59 @@ const JS_RUNNER = (files, entry, apiCode, tests, libs, kind, start, opts) => `<!
   /* faux axios : répond selon window.__api = { "GET /livres": (params, body) => data | [status, data] } */
   window.__api = window.__api || {};
   ${apiCode || ""}
+  /* Copie hors ligne de JSONPlaceholder (04/12) : https://jsonplaceholder.typicode.com/... répond comme le vrai site
+     (mêmes ressources, mêmes champs, filtres ?userId=1, _limit/_page/_start/_sort, routes imbriquées), écritures simulées non gardées. */
+  var JPH = null;
+  function jphData() {
+    if (JPH) return JPH;
+    var seed = 7; function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    var W = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum quia molestiae voluptatem eum rerum".split(" ");
+    function words(a, b) { var n = a + Math.floor(rnd() * (b - a + 1)), out = []; for (var i = 0; i < n; i++) out.push(W[Math.floor(rnd() * W.length)]); return out.join(" "); }
+    function para() { var l = []; for (var i = 0; i < 4; i++) l.push(words(6, 11)); return l.join(String.fromCharCode(10)); }
+    var U = [["Leanne Graham", "Bret", "Gwenborough"], ["Ervin Howell", "Antonette", "Wisokyburgh"], ["Clementine Bauch", "Samantha", "McKenziehaven"], ["Patricia Lebsack", "Karianne", "South Elvis"], ["Chelsey Dietrich", "Kamren", "Roscoeview"], ["Mrs. Dennis Schulist", "Leopoldo_Corkery", "South Christy"], ["Kurtis Weissnat", "Elwyn.Skiles", "Howemouth"], ["Nicholas Runolfsdottir V", "Maxime_Nienow", "Aliyaview"], ["Glenna Reichert", "Delphine", "Bartholomebury"], ["Clementina DuBuque", "Moriah.Stanton", "Lebsackbury"]];
+    var users = U.map(function (u, i) { var first = u[0].split(" ").filter(function (w) { return w.indexOf(".") < 0; })[0]; return { id: i + 1, name: u[0], username: u[1], email: first + "@" + ["april.biz", "melissa.tv", "yesenia.net", "kory.org", "annie.ca", "jasper.info", "billy.biz", "rosamond.me", "dana.io", "karina.biz"][i], address: { street: words(1, 1) + " Street", suite: "Apt. " + (100 + Math.floor(rnd() * 900)), city: u[2], zipcode: String(10000 + Math.floor(rnd() * 89999)), geo: { lat: (rnd() * 180 - 90).toFixed(4), lng: (rnd() * 360 - 180).toFixed(4) } }, phone: "1-770-736-" + (1000 + Math.floor(rnd() * 8999)), website: u[1].toLowerCase().replace(/[^a-z]/g, "") + ".org", company: { name: U[(i + 3) % 10][0].split(" ").pop() + " Group", catchPhrase: words(3, 4), bs: words(3, 4) } }; });
+    var posts = [], comments = [], albums = [], photos = [], todos = [], i;
+    for (i = 1; i <= 100; i++) posts.push({ userId: Math.ceil(i / 10), id: i, title: words(4, 9), body: para() });
+    for (i = 1; i <= 500; i++) comments.push({ postId: Math.ceil(i / 5), id: i, name: words(3, 6), email: W[Math.floor(rnd() * W.length)] + "." + W[Math.floor(rnd() * W.length)] + "@" + ["gardner.biz", "sydney.com", "dana.org", "jaden.name", "alice.io"][i % 5], body: para() });
+    for (i = 1; i <= 100; i++) albums.push({ userId: Math.ceil(i / 10), id: i, title: words(2, 6) });
+    var C = ["92c952", "771796", "24f355", "d32776", "f66b97", "56a8c2", "b0f7cc", "54176f", "51aa97", "810b14"];
+    for (i = 1; i <= 5000; i++) { var c = C[i % 10]; var svg = function (s) { return "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='" + s + "' height='" + s + "'><rect width='100%' height='100%' fill='%23" + c + "'/><text x='50%' y='50%' fill='white' font-family='sans-serif' font-size='" + Math.round(s / 6) + "' text-anchor='middle' dominant-baseline='middle'>" + s + "x" + s + "</text></svg>").replace(/%2523/g, "%23"); }; photos.push({ albumId: Math.ceil(i / 50), id: i, title: words(3, 7), url: svg(600), thumbnailUrl: svg(150) }); }
+    for (i = 1; i <= 200; i++) todos.push({ userId: Math.ceil(i / 20), id: i, title: words(3, 7), completed: rnd() < 0.45 });
+    JPH = { users: users, posts: posts, comments: comments, albums: albums, photos: photos, todos: todos };
+    return JPH;
+  }
+  function jph(method, path, params, body) {
+    var db = jphData(); var seg = path.split("/").filter(Boolean); var res = seg[0];
+    if (!db[res] || seg.length > 3) return [404, {}];
+    if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+    body = body && typeof body === "object" ? body : {};
+    var list = db[res];
+    if (seg.length === 3) {
+      var child = seg[2]; if (!db[child] || method !== "GET") return [404, {}];
+      var key = res.slice(0, -1) + "Id"; list = db[child].filter(function (x) { return String(x[key]) === seg[1]; });
+      return jphList(list, params);
+    }
+    if (seg.length === 2) {
+      var item = list.find(function (x) { return String(x.id) === seg[1]; });
+      if (method === "GET") return item ? item : [404, {}];
+      if (method === "PUT") return Object.assign({}, body, { id: Number(seg[1]) });
+      if (method === "PATCH") return item ? Object.assign({}, item, body, { id: item.id }) : [404, {}];
+      if (method === "DELETE") return {};
+      return [404, {}];
+    }
+    if (method === "POST") return [201, Object.assign({}, body, { id: list.length + 1 })];
+    if (method !== "GET") return [404, {}];
+    return jphList(list, params);
+  }
+  function jphList(list, params) {
+    var out = list.filter(function (x) { return Object.keys(params).every(function (k) { if (k.charAt(0) === "_" || k === "q") return true; var v = params[k]; return Array.isArray(v) ? v.map(String).indexOf(String(x[k])) >= 0 : String(x[k]) === String(v); }); });
+    if (params.q) { var q = String(params.q).toLowerCase(); out = out.filter(function (x) { return JSON.stringify(x).toLowerCase().indexOf(q) >= 0; }); }
+    if (params._sort) { var sk = params._sort, dir = String(params._order || "asc").toLowerCase() === "desc" ? -1 : 1; out = out.slice().sort(function (a, b) { return a[sk] > b[sk] ? dir : a[sk] < b[sk] ? -dir : 0; }); }
+    var total = out.length, hs = null;
+    if (params._page) { var lim = Number(params._limit) || 10, p = Math.max(1, Number(params._page) || 1); out = out.slice((p - 1) * lim, p * lim); hs = { "x-total-count": total }; }
+    else if (params._start !== undefined || params._end !== undefined || params._limit !== undefined) { var st = Number(params._start) || 0; var en = params._end !== undefined ? Number(params._end) : params._limit !== undefined ? st + Number(params._limit) : undefined; out = out.slice(st, en); hs = { "x-total-count": total }; }
+    return hs ? [200, out, hs] : out;
+  }
   function route(method, url, body, config) {
     const u = new URL(url, "http://api.local/"); const path = u.pathname.replace(/\\/$/, "") || "/";
     const params = Object.assign({}, Object.fromEntries(u.searchParams), (config && config.params) || {});
@@ -2396,6 +2449,7 @@ const JS_RUNNER = (files, entry, apiCode, tests, libs, kind, start, opts) => `<!
       const hd = Object.assign({}, (config && config.headers) || {}); for (const [hk, hv] of Object.entries(hd)) hd[hk.toLowerCase()] = hv;
       return window.__api[k](Object.assign({}, params, ps), body, hd);
     }
+    if (u.hostname === "jsonplaceholder.typicode.com") return jph(method, path, params, body);
     return [404, { error: "Route inconnue : " + method + " " + path }];
   }
   function axiosError(status, data, config) { const e = new Error("Request failed with status code " + status); e.isAxiosError = true; e.response = { status, data }; e.config = config; return e; }
@@ -2630,7 +2684,7 @@ const SB_ENGINES = {
   },
   react: {
     name: "React", kind: "react", entry: "App.jsx", placeholder: "components/Carte.jsx",
-    tip: "React 18 + une fausse API : les clés de `api.js` (`\"GET /api/taches\"`) répondent à `fetch` et à axios. `App.jsx` est affiché dans l'aperçu ; TanStack Query est disponible.",
+    tip: "React 18 + une fausse API : les clés de `api.js` (`\"GET /api/taches\"`) répondent à `fetch` et à axios `https://jsonplaceholder.typicode.com/...` marche aussi (copie hors ligne). `App.jsx` est affiché dans l'aperçu ; TanStack Query est disponible.",
     files: [
       { path: "App.jsx", lang: "jsx", code: "import { useEffect, useState } from 'react';\n\nexport default function App() {\n  const [compteur, setCompteur] = useState(0);\n  const [taches, setTaches] = useState([]);\n\n  useEffect(() => {\n    fetch('/api/taches').then((r) => r.json()).then(setTaches);\n  }, []);\n\n  return (\n    <div>\n      <h1>Bac à sable React</h1>\n      <button onClick={() => setCompteur((c) => c + 1)}>Cliqué {compteur} fois</button>\n      <ul>{taches.map((t) => <li key={t.id}>{t.titre}</li>)}</ul>\n    </div>\n  );\n}\n" },
       { path: "api.js", lang: "js", code: "// Fausse API : chaque clé « MÉTHODE /chemin » répond aux fetch / axios du bac à sable.\n// Une fonction renvoie les données, ou [statut, données].\nlet taches = [{ id: 1, titre: 'Apprendre les hooks' }, { id: 2, titre: 'Essayer le bac à sable' }];\n\n__api['GET /api/taches'] = () => taches;\n__api['POST /api/taches'] = (params, body) => {\n  const t = { id: Date.now(), ...body };\n  taches = [...taches, t];\n  return [201, t];\n};\n__api['DELETE /api/taches/:id'] = (params) => {\n  taches = taches.filter((t) => String(t.id) !== params.id);\n  return [204, null];\n};\n" },

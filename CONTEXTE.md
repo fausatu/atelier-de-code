@@ -369,6 +369,14 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
   menu `.col-pop` (`colOpen`, fermé au clic dehors / Échap), `nInsert("col:…")` entoure la sélection, recolore si elle est déjà
   colorée, « Sans couleur » enlève. `.md-box` en `overflow: visible` pour que le menu ne soit pas coupé.
 
+## JSONPlaceholder hors ligne dans le bac à sable (04/12)
+- Dans le runner (React/Next), `route()` renvoie vers `jph()` quand l'hôte est `jsonplaceholder.typicode.com` (après les clés d'`api.js`,
+  qui gardent la priorité). `jphData()` génère une fois (graine fixe) users (10, vrais noms du site), posts 100, comments 500,
+  albums 100, photos 5000 (url/thumbnailUrl en SVG data:), todos 200, mêmes champs que le vrai site.
+- Gère `GET` liste/élément, routes imbriquées `/posts/1/comments`, filtres `?userId=1` (répétables), `q`, `_sort/_order`,
+  `_page/_limit` et `_start/_end/_limit` (en-tête `x-total-count`), `POST` → 201 `{...body, id: n+1}`, `PUT/PATCH/DELETE` simulés,
+  rien n'est gardé (comme le vrai). Code dans un gabarit : pas de `${`, de backquote ni d'antislash (sauts de ligne via `String.fromCharCode(10)`).
+
 ## Prochaines fonctionnalités validées par Ana (dans cet ordre)
 1. ~~Notes par module~~ : fait (voir ci-dessus).
 2. **Espace « Mes cours » (école)** — étape 1 faite (voir ci-dessus). Étape 2 faite aussi (fichiers, Ma semaine, emploi du temps ; réimporter l'emploi du temps après le 02/01/2027). Idée suivante possible : TD / cartes générés par Claude depuis les fichiers et notes d'un cours. — PAS seulement du code : management de projet, anglais, UX/UI, etc.
