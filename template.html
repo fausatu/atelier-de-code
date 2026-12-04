@@ -4583,27 +4583,29 @@ function applySynthese(s, opts = {}) {
   j.ts = Date.now();
   return j;
 }
-const synthSync = { busy: false, last: 0 };
+const synthSync = { busy: 0, last: 0 };
 async function synthJournalSync(manual) {
-  if (!standalone || !ghfOn() || synthSync.busy) return 0;
+  if (!standalone || !ghfOn()) { if (manual) toast("Récupérer depuis GitHub marche seulement sur ta version GitHub Pages, avec le dépôt de fichiers connecté (Synchroniser)."); return 0; }
+  if (synthSync.busy && Date.now() - synthSync.busy < 30000) { if (manual) toast("Je regarde déjà dans " + ghf.repo + "/journal…"); return 0; }
   if (!manual && Date.now() - synthSync.last < 5 * 60000) return 0;
-  synthSync.busy = true; synthSync.last = Date.now(); let n = 0; const dates = [];
+  synthSync.busy = Date.now(); synthSync.last = Date.now(); let n = 0; const dates = [], deja = [], suppr = [];
+  if (manual) toast("Je regarde dans " + ghf.repo + "/journal…");
   try {
     let list; try { list = await ghfApi("/contents/journal"); } catch (err) { if (err.notFound) list = []; else throw err; }
     const files = (Array.isArray(list) ? list : []).filter((f) => f.type === "file" && /^\d{4}-\d{2}-\d{2}\.md$/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
     for (const f of files) {
       const d = f.name.slice(0, 10); const j = ent().journal.find((x) => x.date === d);
-      if (j && j.synthSha === f.sha) continue;
-      if (!j && (ent().deleted || []).includes("jsyn-" + d)) continue;
+      if (j && j.synthSha === f.sha) { deja.push(d); continue; }
+      if (!j && !manual && (ent().deleted || []).includes("jsyn-" + d)) { suppr.push(d); continue; }
       const txt = await (await ghfApi("/contents/journal/" + encodeURIComponent(f.name), {}, true)).text();
       const s = parseSynthese(txt); s.date = s.date || d;
-      if (applySynthese(s, { auto: true, sha: f.sha })) { n++; dates.push(s.date); }
+      if (applySynthese(s, { auto: !manual, sha: f.sha })) { n++; dates.push(s.date); }
       else if (j) { j.synthSha = f.sha; j.ts = Date.now(); }
     }
     if (n) { persistAll(); refresh(); toast(n === 1 ? `Synthèse du ${jourJour(dates[0])} ajoutée au journal.` : `${n} synthèses ajoutées au journal.`); }
-    else if (manual) toast("Pas de nouvelle synthèse dans " + ghf.repo + "/journal.");
+    else if (manual) toast(!files.length ? "Aucun fichier dans " + ghf.repo + "/journal : Claude Code a-t-il bien poussé ?" : deja.length ? `Rien de nouveau : la synthèse du ${jourJour(deja[deja.length - 1])} est déjà dans ton journal.` : "Pas de nouvelle synthèse dans " + ghf.repo + "/journal.");
   } catch (err) { if (manual) toast("Synthèses : " + err.message); }
-  finally { synthSync.busy = false; }
+  finally { synthSync.busy = 0; }
   return n;
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") synthJournalSync(); });
