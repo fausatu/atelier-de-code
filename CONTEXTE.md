@@ -355,6 +355,9 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
   (compteur ☑ n/m dans `tachesBlock`) ; historique → journal du jour (`j.missImp[missionId]`, `j.taches`). Importées par
   `synthJournalSync` (dossier `missions/`, saut si `srcPath`+`synthSha` identiques) ou collées (détection `isMissionText`).
   « Récupérer depuis GitHub » affiche toujours un message (en cours, déjà importé, dossier vide, erreur).
+- **Sous-tâches (04/12)** : `t.sous = [{id, titre, fait}]` (`sousTaches(t)` y déplace les anciennes cases `- [x]` des notes,
+  `synthImp` compris) ; liste cochable dans les détails de la tâche (`skToggle`, `skDel`, form `skAdd`), compteur ☑ n/m sur la
+  ligne. À l'import, `splitSous` sépare les cases (fusion par titre, l'état coché du fichier fait foi) des notes.
 
 ## Prochaines fonctionnalités validées par Ana (dans cet ordre)
 1. ~~Notes par module~~ : fait (voir ci-dessus).

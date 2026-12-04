@@ -664,6 +664,16 @@ body.q-open .qfab { display: none; }
 .tk-faite .tk-t { color: var(--muted); text-decoration: line-through; }
 .tk-more { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 2px 6px; }
 .tk-det { margin: 2px 0 8px 28px; display: flex; flex-direction: column; gap: 8px; }
+.sk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sk { display: flex; align-items: flex-start; gap: 8px; padding: 3px 4px; border-radius: 6px; }
+.sk:hover { background: var(--soft, rgba(0,0,0,.04)); }
+.sk-box { flex: none; width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--line-strong, #9aa3b2); border-radius: 5px; background: transparent; color: #fff; font-size: 12px; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.sk-box.on { background: var(--ok, #1f9d55); border-color: var(--ok, #1f9d55); }
+.sk-t { flex: 1; font-size: 0.92rem; line-height: 1.45; }
+.sk.on .sk-t { color: var(--muted); text-decoration: line-through; }
+.sk-x { flex: none; opacity: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; }
+.sk:hover .sk-x, .sk-x:focus { opacity: 1; }
+.sk-add { display: flex; gap: 6px; }
 .tk-notes { width: 100%; resize: vertical; font: 0.88rem/1.5 var(--font-body, inherit); }
 .tk-pick { display: flex; flex-wrap: wrap; gap: 6px; }
 .tk-pk { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 0.86rem; cursor: pointer; }
@@ -4505,6 +4515,10 @@ function plage(a, b) { return a ? (b && b !== a ? jourJour(a) + " → " + jourJo
 function taches(m) { if (!Array.isArray(m.taches)) m.taches = []; return m.taches; }
 function tacheItem(ref) { const [mid, tid] = String(ref).split(":"); const m = missionItem(mid); return m ? taches(m).find((x) => x.id === tid) : null; }
 function tacheJours(mid, tid) { return ent().journal.filter((j) => j.mission === mid && (j.taches || []).includes(tid)); }
+/* Sous-tâches (04/12) : t.sous = [{id, titre, fait}] ; les anciennes cases « - [x] » des notes y sont déplacées. */
+const SK_RE = /^\s*[-*]\s*\[([ xX])\]\s*(.+?)\s*$/;
+function splitSous(txt) { const sous = [], rest = []; for (const l of String(txt || "").split("\n")) { const m = l.match(SK_RE); if (m) sous.push({ titre: m[2].slice(0, 200), fait: m[1] !== " " }); else rest.push(l); } return { sous, rest: rest.join("\n").replace(/\n{3,}/g, "\n\n").trim() }; }
+function sousTaches(t) { if (!Array.isArray(t.sous)) { const sp = splitSous(t.notes); t.sous = sp.sous.map((x) => ({ id: "sk" + shortHash(normT(x.titre)), titre: x.titre, fait: x.fait })); if (sp.sous.length) t.notes = sp.rest; if (typeof t.synthImp === "string") t.synthImp = splitSous(t.synthImp).rest; } return t.sous; }
 function tachesBlock(m) {
   const ts = taches(m); const open = (state.ui.tkOpen || {});
   const nf = ts.filter((x) => x.statut === "faite").length;
@@ -4514,13 +4528,15 @@ function tachesBlock(m) {
     return `<li class="tk tk-${st === "faite" ? "faite" : st === "afaire" ? "afaire" : "actif"}"><div class="tk-row">
       <button class="tk-st tk-${st === "faite" ? "faite" : st === "afaire" ? "afaire" : "encours"}" data-act="tkCycle" data-ref="${esc(ref)}" title="Statut suivant (à faire → dev → test → review → terminée)" aria-label="Statut : ${T_STATUTS[st]}">${st === "faite" ? "✓" : st === "afaire" ? "" : "◐"}</button>
       <input class="tk-t" data-ec="titre" data-kind="tache" data-id="${esc(ref)}" value="${esc(x.titre)}" maxlength="200" aria-label="Tâche">
-      ${T_COURT[st] ? `<span class="tk-tag tk-${st}">${T_COURT[st]}</span>` : ""}${pl ? `<span class="muted small tk-pl">${esc(pl)}</span>` : ""}${x.ticket ? `<span class="chip ghost">${esc(x.ticket)}</span>` : ""}${nj ? `<span class="muted small">${nj} j.</span>` : ""}${(() => { const cs = String(x.notes || "").match(/^\s*[-*]\s*\[[ xX]\]/gm) || []; const ok = (String(x.notes || "").match(/^\s*[-*]\s*\[[xX]\]/gm) || []).length; return cs.length ? `<span class="muted small" title="sous-tâches">☑ ${ok}/${cs.length}</span>` : ""; })()}${String(x.notes || "").trim() ? `<span class="muted small" title="a des notes">✎</span>` : ""}
+      ${T_COURT[st] ? `<span class="tk-tag tk-${st}">${T_COURT[st]}</span>` : ""}${pl ? `<span class="muted small tk-pl">${esc(pl)}</span>` : ""}${x.ticket ? `<span class="chip ghost">${esc(x.ticket)}</span>` : ""}${nj ? `<span class="muted small">${nj} j.</span>` : ""}${(() => { const sk = sousTaches(x); const ok = sk.filter((y) => y.fait).length; return sk.length ? `<span class="muted small" title="sous-tâches">☑ ${ok}/${sk.length}</span>` : ""; })()}${String(x.notes || "").trim() ? `<span class="muted small" title="a des notes">✎</span>` : ""}
       <button class="tk-more" data-act="tkOpen" data-ref="${esc(ref)}" aria-expanded="${!!o}" title="Détails">${o ? "▴" : "▾"}</button></div>
       ${o ? `<div class="tk-det"><div class="row">${statusPick(T_STATUTS, st, "tkSet", { ref })}
         <label class="row small"><span class="muted">Ticket</span><input class="field" style="width:160px" data-ec="ticket" data-kind="tache" data-id="${esc(ref)}" value="${esc(x.ticket || "")}" placeholder="#123, JIRA-42…"></label>
         <label class="row small"><span class="muted">Du</span><input class="field" type="date" data-ec="debut" data-kind="tache" data-id="${esc(ref)}" value="${esc(x.debut || "")}"></label>
         <label class="row small"><span class="muted">au</span><input class="field" type="date" data-ec="fin" data-kind="tache" data-id="${esc(ref)}" value="${esc(x.fin || (st === "faite" ? x.fini || "" : ""))}"></label>
         <span class="spacer"></span><button class="btn sm ghost danger" data-act="tkDel" data-ref="${esc(ref)}">Supprimer</button></div>
+        <div class="stack" style="gap:4px"><span class="muted small">Sous-tâches</span>${sousTaches(x).length ? `<ul class="sk-list">${sousTaches(x).map((y) => `<li class="sk ${y.fait ? "on" : ""}"><button type="button" class="sk-box ${y.fait ? "on" : ""}" data-act="skToggle" data-ref="${esc(ref)}" data-sk="${esc(y.id)}" aria-pressed="${!!y.fait}" aria-label="${y.fait ? "Faite" : "À faire"}">${y.fait ? "✓" : ""}</button><span class="sk-t">${esc(y.titre)}</span><button type="button" class="sk-x" data-act="skDel" data-ref="${esc(ref)}" data-sk="${esc(y.id)}" title="Supprimer" aria-label="Supprimer la sous-tâche">×</button></li>`).join("")}</ul>` : ""}
+          <form class="sk-add" data-form="skAdd" data-ref="${esc(ref)}"><input class="field" name="titre" placeholder="Ajouter une sous-tâche…" maxlength="200" required autocomplete="off" style="flex:1"><button class="btn sm">Ajouter</button></form></div>
         <textarea class="field tk-notes" data-ec="notes" data-kind="tache" data-id="${esc(ref)}" placeholder="Notes sur cette tâche : ce que tu as fait, les pièges, la PR…" rows="3">${esc(x.notes || "")}</textarea>
         ${nj ? `<div class="small muted">Travaillée le ${tacheJours(m.id, x.id).map((j) => `<a href="#j-${esc(j.id)}">${esc(jourJour(j.date))}</a>`).join(", ")}</div>` : ""}</div>` : ""}</li>`; };
   return `<div class="card stack sec-card"><div class="row"><h3>Tâches</h3><span class="muted small">${ts.length ? `${nf}/${ts.length} faite${nf > 1 ? "s" : ""}` : "découpe la mission en petites étapes"}</span></div>
@@ -4643,7 +4659,9 @@ function applyMission(p, opts = {}) {
     if (!t) { t = { id: "ts" + shortHash(m.id + "|" + normT(pt.titre)), titre: pt.titre.slice(0, 200), statut: "afaire", ticket: "", notes: "", ts: Date.now() }; ts.push(t); }
     t.srcKey = normT(pt.titre); if (pt.statut) t.statut = pt.statut; if (pt.ticket) t.ticket = pt.ticket; if (pt.debut) t.debut = pt.debut; if (pt.fin) t.fin = pt.fin;
     if (t.statut === "faite" && !t.fini) t.fini = pt.fin || today();
-    t.notes = synthMerge(t.notes, t.synthImp, pt.notes); t.synthImp = pt.notes; t.ts = Date.now();
+    const sp = splitSous(pt.notes); const sk = sousTaches(t);
+    for (const y of sp.sous) { const n = normT(y.titre); const z = sk.find((w) => normT(w.titre) === n); if (z) z.fait = y.fait; else sk.push({ id: "sk" + shortHash(t.id + "|" + n), titre: y.titre, fait: y.fait }); }
+    t.notes = synthMerge(t.notes, t.synthImp, sp.rest); t.synthImp = sp.rest; t.ts = Date.now();
   }
   for (const h of p.histo) {
     let j = e.journal.find((x) => x.date === h.date);
@@ -5748,6 +5766,8 @@ const ACTIONS = {
   pkOpen(el) { const m = el.nextElementSibling; const open = m.hidden; pkCloseAll(m); m.hidden = !open; el.setAttribute("aria-expanded", String(open)); if (open) (m.querySelector(".on") || m.firstElementChild)?.focus(); },
   tkSet(el) { tkSetStatut(el.dataset.ref, el.dataset.s); },
   tkOpen(el) { const o = state.ui.tkOpen || (state.ui.tkOpen = {}); o[el.dataset.ref] = !o[el.dataset.ref]; render(); },
+  skToggle(el) { const t = tacheItem(el.dataset.ref); if (!t) return; const y = sousTaches(t).find((z) => z.id === el.dataset.sk); if (!y) return; y.fait = !y.fait; t.ts = Date.now(); const m = missionItem(el.dataset.ref.split(":")[0]); if (m) m.ts = Date.now(); saveEcole(); persistAll(); render(); },
+  skDel(el) { const t = tacheItem(el.dataset.ref); if (!t) return; t.sous = sousTaches(t).filter((z) => z.id !== el.dataset.sk); t.ts = Date.now(); const m = missionItem(el.dataset.ref.split(":")[0]); if (m) m.ts = Date.now(); persistAll(); render(); },
   tkDel(el) { const [mid, tid] = el.dataset.ref.split(":"); const m = missionItem(mid); if (!m) return; m.taches = taches(m).filter((x) => x.id !== tid); m.ts = Date.now(); for (const j of ent().journal) if ((j.taches || []).includes(tid)) { j.taches = j.taches.filter((x) => x !== tid); j.ts = Date.now(); } saveEcole(); render(); },
   jTk(el) { const j = jourItem(el.dataset.id); if (!j) return; const s = new Set(j.taches || []); el.checked ? s.add(el.dataset.t) : s.delete(el.dataset.t); j.taches = [...s]; j.ts = Date.now(); const m = missionItem(j.mission); const x = m && taches(m).find((y) => y.id === el.dataset.t); if (el.checked && x && tkSt(x) === "afaire") { x.statut = "en_dev"; if (!x.debut) x.debut = j.date || today(); m.ts = Date.now(); } saveEcole(); render(); },
   entAllJ() { state.ui.entAllJ = !state.ui.entAllJ; render(); },
@@ -6077,6 +6097,7 @@ function handleForm(f, submitter) {
   if (f.dataset.form === "ecSetup") { const idx = [...f.querySelectorAll("input[name=m]:checked")].map((x) => +x.value); setupEcole(idx, f.rendus.checked); render(); toast(`${idx.length} matière${idx.length > 1 ? "s" : ""} créée${idx.length > 1 ? "s" : ""}.`); return; }
   if (f.dataset.form === "ecNewCours") { const titre = f.titre.value.trim(); if (!titre) return; const c = { id: "co" + rid(), matiere: f.dataset.mat, titre: titre.slice(0, 160), date: f.date.value || null, tags: [], notes: "", liens: [], created: Date.now(), ts: Date.now() }; ecole().cours.push(c); saveEcole(); location.hash = "#c-" + c.id; return; }
   if (f.dataset.form === "coNew") { const titre = f.titre.value.trim(); if (!titre) return; const c = { id: "co" + rid(), titre: titre.slice(0, 160), statut: "idee", type: "autre", aQui: "", constat: "", proposition: "", suite: "", date: today(), fichiers: [], ts: Date.now() }; contribs().push(c); saveEcole(); location.hash = "#co-" + c.id; return; }
+  if (f.dataset.form === "skAdd") { const t = tacheItem(f.dataset.ref); const titre = f.titre.value.trim(); if (!t || !titre) return; sousTaches(t).push({ id: "sk" + rid(), titre: titre.slice(0, 200), fait: false }); t.ts = Date.now(); const m = missionItem(f.dataset.ref.split(":")[0]); if (m) m.ts = Date.now(); persistAll(); render(); setTimeout(() => { const i = document.querySelector(`form[data-form="skAdd"][data-ref="${f.dataset.ref}"] input`); if (i) i.focus(); }, 20); return; }
   if (f.dataset.form === "tkAdd") { const m = missionItem(f.dataset.id); const titre = f.titre.value.trim(); if (!m || !titre) return; taches(m).push({ id: "t" + rid(), titre: titre.slice(0, 200), statut: "afaire", ticket: "", notes: "", ts: Date.now() }); m.ts = Date.now(); saveEcole(); render(); setTimeout(() => { const i = document.querySelector('form[data-form="tkAdd"] input[name=titre]'); if (i) i.focus(); }, 20); return; }
   if (f.dataset.form === "entMission") { const titre = f.titre.value.trim(); if (!titre) return; const m = { id: "ms" + rid(), titre: titre.slice(0, 160), statut: "en_dev", debut: today(), fin: null, stack: (ent().entreprise.stack || []).slice(0, 6), notions: [], contexte: "", realise: "", difficultes: "", appris: "", liens: [], fichiers: [], ts: Date.now() }; ent().missions.push(m); saveEcole(); location.hash = "#ms-" + m.id; return; }
   if (f.dataset.form === "ecLink") { let url = f.url.value.trim(); if (!url) return; if (!/^https?:\/\//i.test(url)) url = "https://" + url; try { new URL(url); } catch (err) { toast("Ce lien n'a pas l'air valide."); return; } const o = ecObj(f.dataset.kind, f.dataset.id); if (!o) return; (o.liens = o.liens || []).push({ url, titre: f.titre.value.trim().slice(0, 80) }); o.ts = Date.now(); ecSaveKind(f.dataset.kind); render(); toast(toolOf(url).name + " ajouté."); return; }
