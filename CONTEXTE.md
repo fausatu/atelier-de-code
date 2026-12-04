@@ -358,6 +358,8 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
 - **Sous-tâches (04/12)** : `t.sous = [{id, titre, fait}]` (`sousTaches(t)` y déplace les anciennes cases `- [x]` des notes,
   `synthImp` compris) ; liste cochable dans les détails de la tâche (`skToggle`, `skDel`, form `skAdd`), compteur ☑ n/m sur la
   ligne. À l'import, `splitSous` sépare les cases (fusion par titre, l'état coché du fichier fait foi) des notes.
+  Ordre modifiable : glisser-déposer (poignée ⋮⋮, `skDrag`, dans la même tâche) ou flèches ↑↓ au survol (`skMove`) → `skReorder` ;
+  un réimport garde l'ordre d'Ana et ajoute les nouvelles à la fin.
 
 ## Couleurs dans les notes (04/12)
 - Syntaxe : `[texte]{rouge}` (couleurs `TXT_COLORS` : rouge, orange, vert, bleu, violet, gris), `[texte]{fond-jaune}` (surligneur

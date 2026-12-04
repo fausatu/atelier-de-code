@@ -671,6 +671,14 @@ body.q-open .qfab { display: none; }
 .sk-box.on { background: var(--ok, #1f9d55); border-color: var(--ok, #1f9d55); }
 .sk-t { flex: 1; font-size: 0.92rem; line-height: 1.45; }
 .sk.on .sk-t { color: var(--muted); text-decoration: line-through; }
+.sk-grip { flex: none; cursor: grab; color: var(--muted); opacity: 0; font-size: 11px; letter-spacing: -2px; padding: 3px 2px 0 0; user-select: none; }
+.sk:hover .sk-grip { opacity: .7; }
+.sk.dragging { opacity: .4; }
+.sk.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.sk.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.sk-mv { flex: none; opacity: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 2px; }
+.sk:hover .sk-mv, .sk-mv:focus { opacity: 1; }
+@media (hover: none) { .sk-mv, .sk-x { opacity: .6; } }
 .sk-x { flex: none; opacity: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; }
 .sk:hover .sk-x, .sk-x:focus { opacity: 1; }
 .sk-add { display: flex; gap: 6px; }
@@ -4568,6 +4576,18 @@ function tacheJours(mid, tid) { return ent().journal.filter((j) => j.mission ===
 const SK_RE = /^\s*[-*]\s*\[([ xX])\]\s*(.+?)\s*$/;
 function splitSous(txt) { const sous = [], rest = []; for (const l of String(txt || "").split("\n")) { const m = l.match(SK_RE); if (m) sous.push({ titre: m[2].slice(0, 200), fait: m[1] !== " " }); else rest.push(l); } return { sous, rest: rest.join("\n").replace(/\n{3,}/g, "\n\n").trim() }; }
 function sousTaches(t) { if (!Array.isArray(t.sous)) { const sp = splitSous(t.notes); t.sous = sp.sous.map((x) => ({ id: "sk" + shortHash(normT(x.titre)), titre: x.titre, fait: x.fait })); if (sp.sous.length) t.notes = sp.rest; if (typeof t.synthImp === "string") t.synthImp = splitSous(t.synthImp).rest; } return t.sous; }
+function skReorder(ref, skId, beforeId, dir) {
+  const t = tacheItem(ref); if (!t) return; const list = sousTaches(t); const i = list.findIndex((z) => z.id === skId); if (i < 0) return;
+  const [y] = list.splice(i, 1);
+  if (dir) list.splice(Math.max(0, Math.min(list.length, i + dir)), 0, y);
+  else { const j = beforeId ? list.findIndex((z) => z.id === beforeId) : -1; list.splice(j < 0 ? list.length : j, 0, y); }
+  t.ts = Date.now(); const m = missionItem(ref.split(":")[0]); if (m) m.ts = Date.now(); persistAll(); render();
+}
+let skDrag = null;
+document.addEventListener("dragstart", (e) => { const li = e.target.closest && e.target.closest(".sk[draggable]"); if (!li) return; skDrag = { ref: li.dataset.ref, sk: li.dataset.sk }; li.classList.add("dragging"); try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", li.dataset.sk); } catch (err) {} });
+document.addEventListener("dragover", (e) => { if (!skDrag) return; const li = e.target.closest && e.target.closest(".sk[draggable]"); document.querySelectorAll(".sk.drop-before,.sk.drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after")); if (!li || li.dataset.ref !== skDrag.ref) return; e.preventDefault(); const r = li.getBoundingClientRect(); li.classList.add(e.clientY < r.top + r.height / 2 ? "drop-before" : "drop-after"); });
+document.addEventListener("drop", (e) => { if (!skDrag) return; const li = e.target.closest && e.target.closest(".sk[draggable]"); const d = skDrag; skDrag = null; document.querySelectorAll(".sk.dragging,.sk.drop-before,.sk.drop-after").forEach((x) => x.classList.remove("dragging", "drop-before", "drop-after")); if (!li || li.dataset.ref !== d.ref || li.dataset.sk === d.sk) return; e.preventDefault(); const after = e.clientY >= li.getBoundingClientRect().top + li.getBoundingClientRect().height / 2; let before = li.dataset.sk; if (after) { const nx = li.nextElementSibling; before = nx ? nx.dataset.sk : null; } if (before === d.sk) return; skReorder(d.ref, d.sk, before); });
+document.addEventListener("dragend", () => { if (!skDrag) return; skDrag = null; document.querySelectorAll(".sk.dragging,.sk.drop-before,.sk.drop-after").forEach((x) => x.classList.remove("dragging", "drop-before", "drop-after")); });
 function tachesBlock(m) {
   const ts = taches(m); const open = (state.ui.tkOpen || {});
   const nf = ts.filter((x) => x.statut === "faite").length;
@@ -4584,7 +4604,7 @@ function tachesBlock(m) {
         <label class="row small"><span class="muted">Du</span><input class="field" type="date" data-ec="debut" data-kind="tache" data-id="${esc(ref)}" value="${esc(x.debut || "")}"></label>
         <label class="row small"><span class="muted">au</span><input class="field" type="date" data-ec="fin" data-kind="tache" data-id="${esc(ref)}" value="${esc(x.fin || (st === "faite" ? x.fini || "" : ""))}"></label>
         <span class="spacer"></span><button class="btn sm ghost danger" data-act="tkDel" data-ref="${esc(ref)}">Supprimer</button></div>
-        <div class="stack" style="gap:4px"><span class="muted small">Sous-tâches</span>${sousTaches(x).length ? `<ul class="sk-list">${sousTaches(x).map((y) => `<li class="sk ${y.fait ? "on" : ""}"><button type="button" class="sk-box ${y.fait ? "on" : ""}" data-act="skToggle" data-ref="${esc(ref)}" data-sk="${esc(y.id)}" aria-pressed="${!!y.fait}" aria-label="${y.fait ? "Faite" : "À faire"}">${y.fait ? "✓" : ""}</button><span class="sk-t">${esc(y.titre)}</span><button type="button" class="sk-x" data-act="skDel" data-ref="${esc(ref)}" data-sk="${esc(y.id)}" title="Supprimer" aria-label="Supprimer la sous-tâche">×</button></li>`).join("")}</ul>` : ""}
+        <div class="stack" style="gap:4px"><span class="muted small">Sous-tâches</span>${sousTaches(x).length ? `<ul class="sk-list">${sousTaches(x).map((y) => `<li class="sk ${y.fait ? "on" : ""}" draggable="true" data-ref="${esc(ref)}" data-sk="${esc(y.id)}"><span class="sk-grip" title="Glisser pour déplacer" aria-hidden="true">⋮⋮</span><button type="button" class="sk-box ${y.fait ? "on" : ""}" data-act="skToggle" data-ref="${esc(ref)}" data-sk="${esc(y.id)}" aria-pressed="${!!y.fait}" aria-label="${y.fait ? "Faite" : "À faire"}">${y.fait ? "✓" : ""}</button><span class="sk-t">${esc(y.titre)}</span><button type="button" class="sk-mv" data-act="skMove" data-dir="-1" data-ref="${esc(ref)}" data-sk="${esc(y.id)}" title="Monter" aria-label="Monter la sous-tâche">↑</button><button type="button" class="sk-mv" data-act="skMove" data-dir="1" data-ref="${esc(ref)}" data-sk="${esc(y.id)}" title="Descendre" aria-label="Descendre la sous-tâche">↓</button><button type="button" class="sk-x" data-act="skDel" data-ref="${esc(ref)}" data-sk="${esc(y.id)}" title="Supprimer" aria-label="Supprimer la sous-tâche">×</button></li>`).join("")}</ul>` : ""}
           <form class="sk-add" data-form="skAdd" data-ref="${esc(ref)}"><input class="field" name="titre" placeholder="Ajouter une sous-tâche…" maxlength="200" required autocomplete="off" style="flex:1"><button class="btn sm">Ajouter</button></form></div>
         <textarea class="field tk-notes" data-ec="notes" data-kind="tache" data-id="${esc(ref)}" placeholder="Notes sur cette tâche : ce que tu as fait, les pièges, la PR…" rows="3">${esc(x.notes || "")}</textarea>
         ${nj ? `<div class="small muted">Travaillée le ${tacheJours(m.id, x.id).map((j) => `<a href="#j-${esc(j.id)}">${esc(jourJour(j.date))}</a>`).join(", ")}</div>` : ""}</div>` : ""}</li>`; };
@@ -5818,6 +5838,7 @@ const ACTIONS = {
   tkSet(el) { tkSetStatut(el.dataset.ref, el.dataset.s); },
   tkOpen(el) { const o = state.ui.tkOpen || (state.ui.tkOpen = {}); o[el.dataset.ref] = !o[el.dataset.ref]; render(); },
   skToggle(el) { const t = tacheItem(el.dataset.ref); if (!t) return; const y = sousTaches(t).find((z) => z.id === el.dataset.sk); if (!y) return; y.fait = !y.fait; t.ts = Date.now(); const m = missionItem(el.dataset.ref.split(":")[0]); if (m) m.ts = Date.now(); saveEcole(); persistAll(); render(); },
+  skMove(el) { skReorder(el.dataset.ref, el.dataset.sk, null, +el.dataset.dir); setTimeout(() => { const b = document.querySelector(`.sk-mv[data-sk="${el.dataset.sk}"][data-dir="${el.dataset.dir}"]`); if (b) b.focus(); }, 20); },
   skDel(el) { const t = tacheItem(el.dataset.ref); if (!t) return; t.sous = sousTaches(t).filter((z) => z.id !== el.dataset.sk); t.ts = Date.now(); const m = missionItem(el.dataset.ref.split(":")[0]); if (m) m.ts = Date.now(); persistAll(); render(); },
   tkDel(el) { const [mid, tid] = el.dataset.ref.split(":"); const m = missionItem(mid); if (!m) return; m.taches = taches(m).filter((x) => x.id !== tid); m.ts = Date.now(); for (const j of ent().journal) if ((j.taches || []).includes(tid)) { j.taches = j.taches.filter((x) => x !== tid); j.ts = Date.now(); } saveEcole(); render(); },
   jTk(el) { const j = jourItem(el.dataset.id); if (!j) return; const s = new Set(j.taches || []); el.checked ? s.add(el.dataset.t) : s.delete(el.dataset.t); j.taches = [...s]; j.ts = Date.now(); const m = missionItem(j.mission); const x = m && taches(m).find((y) => y.id === el.dataset.t); if (el.checked && x && tkSt(x) === "afaire") { x.statut = "en_dev"; if (!x.debut) x.debut = j.date || today(); m.ts = Date.now(); } saveEcole(); render(); },
