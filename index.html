@@ -2530,7 +2530,16 @@ const JS_RUNNER = (files, entry, apiCode, tests, libs, kind, start, opts) => `<!
     if (cache[k]) return cache[k].exports;
     const out = Babel.transform(files[k], { filename: k, presets: [["env", { modules: "commonjs", targets: { chrome: "100" } }], "react", ["typescript", { isTSX: /x$/.test(k), allExtensions: true }]] }).code;
     const module = { exports: {} }; cache[k] = module;
-    new Function("require", "module", "exports", out)((n) => req(n, k), module, module.exports);
+    let fn;
+    try { fn = new Function("require", "module", "exports", out); }
+    catch (err) {
+      /* await au niveau du fichier (script) : on l'exécute dans une fonction async */
+      if (!/await/.test(String(err && err.message))) throw err;
+      const NL = String.fromCharCode(10);
+      const af = new Function("require", "module", "exports", "return (async () => {" + NL + out + NL + "})();");
+      fn = (r, mo, ex) => { af(r, mo, ex).catch((e2) => post({ type: "error", text: k + " : " + String(e2 && e2.message || e2) })); };
+    }
+    fn((n) => req(n, k), module, module.exports);
     return module.exports;
   }
   window.__req = req;
@@ -2579,7 +2588,7 @@ const JS_RUNNER = (files, entry, apiCode, tests, libs, kind, start, opts) => `<!
     const entry = ${JSON.stringify(entry)};
     const KIND = ${JSON.stringify(kind || "react")};
     const mounted = KIND === "js" ? (req("./" + entry), false) : KIND === "next" ? (window.NextSim({ req, files, root, post }), window.__next.render(${JSON.stringify(start || "/")}), true) : KIND === "term" ? (function () { const tm = window.TermSim({ root, post }); tm.setMode(/\.ps1$/i.test(entry) ? "pwsh" : "bash"); const setup = ${JSON.stringify(kind === "term" ? start || "" : "")}; if (setup) tm.setup(new Function("t", setup)); for (const [p, c] of Object.entries(files)) if (p !== entry) tm.ecrire(p, c); tm.script(files[entry] || ""); return true; })() : KIND === "git" ? (function () { const g = window.GitSim({ root, post }); const setup = ${JSON.stringify(kind === "git" ? start || "" : "")}; if (setup) g.setup(new Function("git", setup)); g.sh(files[entry] || ""); const f = g.failed(); post({ type: "console", level: f.length ? "warn" : "info", text: g.commands().length + " commande(s) exécutée(s)" + (f.length ? ", " + f.length + " en erreur : " + f.join(" · ") : "") }); return true; })() : mount(entry);
-    if (!mounted) post({ type: "console", level: "info", text: "(le fichier d'entrée n'exporte pas de composant : code exécuté)" });
+    if (!mounted) post({ type: "console", level: "info", text: "(" + entry + " n'exporte pas de composant : code exécuté" + (KIND === "react" && /^App\.(j|t)sx$/.test(entry) ? ". Pour lancer un autre fichier, ouvre-le et clique sur « ▶ Ce fichier ».)" : ")") });
     setTimeout(() => post({ type: "ready", html: root.innerHTML }), 80);
     ${tests ? `setTimeout(() => runTests(${JSON.stringify(tests)}), 160);` : ""}
   } catch (e) { post({ type: "error", text: String(e && e.message || e) }); post({ type: "ready" }); }
@@ -2733,10 +2742,11 @@ function sbTd(e) {
   if (E.kind === "term") entry = (files.find((f) => /\.(sh|ps1)$/.test(f.path)) || files[0] || {}).path;
   return { level: 1, files, run: { kind: E.kind, entry, api: apiFile ? apiFile.code : "", start: E.kind === "next" ? (state.ui.sbStart || "/") : E.kind === "term" ? E.start : undefined } };
 }
-function runSandbox(e) {
+function sbActivePath(e) { const all = sbFiles(e); const f = all[Math.min(state.ui.ftab["sb-" + e] || 0, all.length - 1)]; return f ? f.path : ""; }
+function runSandbox(e, path) {
   if (!SB_ENGINES[e]) return;
   keepDrafts();
-  const td = sbTd(e); const m = { id: "sb-" + e }; const key = "sb-" + e;
+  const td = sbTd(e); if (path && td.files.some((f) => f.path === path)) td.run.entry = path; const m = { id: "sb-" + e }; const key = "sb-" + e;
   if (td.run.kind === "php") runPhp(m, td, key, false); else runJs(m, td, key, false);
 }
 function viewSandbox() {
@@ -2755,7 +2765,7 @@ function viewSandbox() {
         ${run === "next" ? `<label class="row small">URL à afficher <input id="sb-start" value="${esc(state.ui.sbStart || "/")}" style="max-width:240px"></label>` : ""}
       </div>
       <div class="runout">
-        <div class="row"><button class="btn run" data-act="run" data-id="${key}" data-level="1" ${rs.busy ? "disabled" : ""}>${rs.busy ? '<span class="spin"></span> Exécution…' : run === "php" ? "▶ Exécuter le PHP" : run === "git" || run === "term" ? "▶ Lancer les commandes" : "▶ Exécuter"}</button></div>
+        <div class="row"><button class="btn run" data-act="run" data-id="${key}" data-level="1" ${rs.busy ? "disabled" : ""}>${rs.busy ? '<span class="spin"></span> Exécution…' : run === "php" ? "▶ Exécuter le PHP" : run === "git" || run === "term" ? "▶ Lancer les commandes" : "▶ Exécuter"}</button>${(() => { const ap = sbActivePath(e); return run === "react" && ap && ap !== E.entry && ap !== "api.js" && /\.(t|j)sx?$/.test(ap) ? `<button class="btn sm ghost" data-act="runFile" data-e="${e}" data-path="${esc(ap)}" title="Lance ce fichier à la place de ${esc(E.entry)}">▶ Ce fichier (${esc(ap.split("/").pop())})</button>` : ""; })()}</div>
         ${run !== "php" ? `<div class="preview${run === "git" || run === "term" ? " tall" : ""}" ${rs.html === undefined && !rs.frame ? 'style="display:none"' : ""}><iframe id="prev-${key}" sandbox="allow-scripts allow-forms" title="Aperçu"></iframe></div>` : ""}
         <div class="out-head">Sortie</div>
         <pre class="console" id="con-${key}">${rs.console !== undefined ? rs.console : '<span class="dim">Clique sur Exécuter pour voir le résultat ici.</span>'}</pre>
@@ -6050,6 +6060,7 @@ const ACTIONS = {
   tdUndo(el) { const p = ensure(el.dataset.id); const lvl = Number(el.dataset.level); if (p.levels) delete p.levels[lvl]; if (lvl === 1) p.tdDone = false; saveProgress(); render(); },
   resetCode(el) { const id = el.dataset.id; const lvl = Number(el.dataset.level); delete state.drafts[draftKey(id, lvl)]; if (lvl === 1) delete state.drafts[id]; draftWriter.schedule(); render(); },
   async copyCode(el) { keepDrafts(); const eds = document.querySelectorAll(`textarea.editor[data-ed="${CSS.escape(el.dataset.key)}"]`); const txt = Array.from(eds).map((e) => (eds.length > 1 ? `// ${e.dataset.path}\n` : "") + e.value).join("\n\n"); try { await navigator.clipboard.writeText(txt); toast("Code copié."); } catch (e) { toast("Copie impossible ici : sélectionne le code et utilise Ctrl+C."); } },
+  runFile(el) { runSandbox(el.dataset.e, el.dataset.path); },
   run(el) { runTD(el.dataset.id, el.dataset.level, false); },
   runTests(el) { runTD(el.dataset.id, el.dataset.level, true); },
   explain(el) { aiExplain(mod(el.dataset.id)); },

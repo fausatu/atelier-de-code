@@ -376,6 +376,9 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
 - Gère `GET` liste/élément, routes imbriquées `/posts/1/comments`, filtres `?userId=1` (répétables), `q`, `_sort/_order`,
   `_page/_limit` et `_start/_end/_limit` (en-tête `x-total-count`), `POST` → 201 `{...body, id: n+1}`, `PUT/PATCH/DELETE` simulés,
   rien n'est gardé (comme le vrai). Code dans un gabarit : pas de `${`, de backquote ni d'antislash (sauts de ligne via `String.fromCharCode(10)`).
+- Bac à sable React : bouton « ▶ Ce fichier (x.ts) » (`runFile` → `runSandbox(e, path)`, `sbActivePath`) quand le fichier ouvert
+  n'est pas `App.jsx` : il sert d'entrée. `req()` accepte l'`await` au niveau du fichier (si `new Function` refuse à cause d'`await`,
+  le module est relancé dans une fonction async, erreurs → Sortie). Message « App.jsx n'exporte pas de composant » explique le bouton.
 
 ## Prochaines fonctionnalités validées par Ana (dans cet ordre)
 1. ~~Notes par module~~ : fait (voir ci-dessus).
