@@ -980,12 +980,12 @@ textarea.editor.ed-ctrl { cursor: pointer; }
 .tc-bleu { color: #1c64d9; }
 .tc-violet { color: #7b3fc4; }
 .tc-gris { color: #6b7280; }
-.hl-jaune { background: #fff1a8; }
-.hl-vert { background: #c9f2d0; }
-.hl-bleu { background: #cfe3ff; }
-.hl-rose { background: #ffd3e2; }
-.hl-orange { background: #ffdcbc; }
-.hl { color: inherit; padding: 0 2px; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+mark.mk-jaune { background: #fff1a8; }
+mark.mk-vert { background: #c9f2d0; }
+mark.mk-bleu { background: #cfe3ff; }
+mark.mk-rose { background: #ffd3e2; }
+mark.mk-orange { background: #ffdcbc; }
+mark.mk { color: inherit; padding: 0 2px; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .col-wrap { position: relative; display: inline-flex; }
 .n-tools .col-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1; }
 .col-btn i { display: block; width: 14px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #d32f2f, #e8590c, #2b8a3e, #1c64d9, #7b3fc4); }
@@ -1128,8 +1128,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const TXT_COLORS = { rouge: "#d32f2f", orange: "#e8590c", vert: "#2b8a3e", bleu: "#1c64d9", violet: "#7b3fc4", gris: "#6b7280" };
 const HL_COLORS = { jaune: "#fff1a8", vert: "#c9f2d0", bleu: "#cfe3ff", rose: "#ffd3e2", orange: "#ffdcbc" };
 function mdColors(h) {
-  return h.replace(/\[([^\]\n]+)\]\{(fond-)?([a-z]+)\}/g, (all, t, f, c) => f ? (HL_COLORS[c] ? `<mark class="hl hl-${c}">${t}</mark>` : all) : TXT_COLORS[c] ? `<span class="tc-${c}">${t}</span>` : all)
-    .replace(/==([^=\n]+)==/g, '<mark class="hl hl-jaune">$1</mark>');
+  return h.replace(/\[([^\]\n]+)\]\{(fond-)?([a-z]+)\}/g, (all, t, f, c) => f ? (HL_COLORS[c] ? `<mark class="mk mk-${c}">${t}</mark>` : all) : TXT_COLORS[c] ? `<span class="tc-${c}">${t}</span>` : all)
+    .replace(/==([^=\n]+)==/g, '<mark class="mk mk-jaune">$1</mark>');
 }
 function inl(s) {
   return String(s ?? "").split("`").map((part, i) => i % 2 ? `<code>${esc(part)}</code>` : mdColors(esc(part)).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>")).join("");

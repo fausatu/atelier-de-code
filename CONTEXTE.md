@@ -364,6 +364,7 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
 ## Couleurs dans les notes (04/12)
 - Syntaxe : `[texte]{rouge}` (couleurs `TXT_COLORS` : rouge, orange, vert, bleu, violet, gris), `[texte]{fond-jaune}` (surligneur
   `HL_COLORS` : jaune, vert, bleu, rose, orange), `==texte==` = surligné jaune. Rendu par `mdColors` dans `inl` (donc partout où `md()` sert).
+  Classes `mark.mk` / `.mk-<couleur>` et `.tc-<couleur>` : JAMAIS `.hl` (déjà pris par `textarea.editor.hl`, ça décalait le curseur des éditeurs).
 - Bouton « A » (`colTools`) dans toutes les barres d'outils markdown (Mes notes + `mdTools` des cours, journal, missions…) :
   menu `.col-pop` (`colOpen`, fermé au clic dehors / Échap), `nInsert("col:…")` entoure la sélection, recolore si elle est déjà
   colorée, « Sans couleur » enlève. `.md-box` en `overflow: visible` pour que le menu ne soit pas coupé.
