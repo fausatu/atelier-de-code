@@ -155,6 +155,26 @@ try {
 
 `err: unknown` : en TypeScript, ce qu'attrape un `catch` est de type `unknown` (« on ne sait pas »), d'où le test `isAxiosError` avant de lire quoi que ce soit.
 """),
+    L("Voir dedans : ce que contient la réponse (ou l'erreur)", r"""
+`res`, `res.data`, `err.response.data`… c'est facile de s'y perdre. Choisis un cas ci-dessous (une réussite, un 404, une coupure réseau…) et regarde trois choses :
+
+1. **quelles lignes de ton code s'exécutent** (le `try` ou le `catch`) ;
+2. **ce que contient l'objet** que tu reçois (clique sur chaque nom pour savoir à quoi il sert) ;
+3. **où se trouvent les données à afficher.**
+
+Passe ensuite sur **fetch** avec le même cas pour voir la grosse différence : fetch ne lève pas d'erreur pour un 404 ou un 500, c'est à toi de tester `res.ok`.
+
+```widget:axios-reponse
+```
+
+À retenir :
+
+| Cas | axios : les données sont dans | fetch : les données sont dans |
+|---|---|---|
+| 2xx réussi | `res.data` | `await res.json()` |
+| 4xx / 5xx | `err.response.data` (dans le `catch`) | `await res.json()` après avoir vu `res.ok === false` (dans le `try`) |
+| Pas de réponse | rien : `err.response` vaut `undefined`, lis `err.message` | rien : on arrive dans le `catch` avec « Failed to fetch » |
+"""),
     L("Les intercepteurs : un réglage pour toutes les requêtes", r"""
 Un **intercepteur** est une fonction qu'axios appelle **automatiquement** à chaque requête (avant qu'elle parte) ou à chaque réponse (avant qu'elle arrive à ton code). On l'ajoute une fois, sur le client, avec `use` :
 

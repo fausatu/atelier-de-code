@@ -380,6 +380,15 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
   n'est pas `App.jsx` : il sert d'entrée. `req()` accepte l'`await` au niveau du fichier (si `new Function` refuse à cause d'`await`,
   le module est relancé dans une fonction async, erreurs → Sortie). Message « App.jsx n'exporte pas de composant » explique le bouton.
 
+## Explorateur « Que contient la réponse ? » (04/12)
+- Bloc ```` ```widget:axios-reponse ```` dans une leçon → `axiosExplorer()` (géré dans `md()` : `lang === "widget"`). Leçon « Voir dedans :
+  ce que contient la réponse (ou l'erreur) » ajoutée dans `c_axios.py` (avant les intercepteurs), avec un tableau récap axios / fetch.
+- 8 cas (`AXX_SC` : 200, 201, 404, 409, 422, 500, réseau, timeout) × axios / fetch : lignes du try/catch qui s'exécutent, résultat,
+  chemin des données (chips), arbre de l'objet (`axxTree`, clés cliquables → `AXX_INFO`), ★ sur ce qu'on lit tout le temps.
+  Corps d'erreur au format du cours (`error`, `violations[0].title`). État `state.ui.axx`, actions `axxSc`/`axxLib`/`axxKey`.
+  Deux colonnes seulement si le bloc fait ≥ 980 px (container query).
+- NB validate.py : `forms-compare L3` (« RHF : focus automatique sur le 1er champ en erreur ») échoue déjà avant le 03/12, à regarder.
+
 ## Prochaines fonctionnalités validées par Ana (dans cet ordre)
 1. ~~Notes par module~~ : fait (voir ci-dessus).
 2. **Espace « Mes cours » (école)** — étape 1 faite (voir ci-dessus). Étape 2 faite aussi (fichiers, Ma semaine, emploi du temps ; réimporter l'emploi du temps après le 02/01/2027). Idée suivante possible : TD / cartes générés par Claude depuis les fichiers et notes d'un cours. — PAS seulement du code : management de projet, anglais, UX/UI, etc.
