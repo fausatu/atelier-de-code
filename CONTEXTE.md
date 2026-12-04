@@ -359,6 +359,13 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
   `synthImp` compris) ; liste cochable dans les détails de la tâche (`skToggle`, `skDel`, form `skAdd`), compteur ☑ n/m sur la
   ligne. À l'import, `splitSous` sépare les cases (fusion par titre, l'état coché du fichier fait foi) des notes.
 
+## Couleurs dans les notes (04/12)
+- Syntaxe : `[texte]{rouge}` (couleurs `TXT_COLORS` : rouge, orange, vert, bleu, violet, gris), `[texte]{fond-jaune}` (surligneur
+  `HL_COLORS` : jaune, vert, bleu, rose, orange), `==texte==` = surligné jaune. Rendu par `mdColors` dans `inl` (donc partout où `md()` sert).
+- Bouton « A » (`colTools`) dans toutes les barres d'outils markdown (Mes notes + `mdTools` des cours, journal, missions…) :
+  menu `.col-pop` (`colOpen`, fermé au clic dehors / Échap), `nInsert("col:…")` entoure la sélection, recolore si elle est déjà
+  colorée, « Sans couleur » enlève. `.md-box` en `overflow: visible` pour que le menu ne soit pas coupé.
+
 ## Prochaines fonctionnalités validées par Ana (dans cet ordre)
 1. ~~Notes par module~~ : fait (voir ci-dessus).
 2. **Espace « Mes cours » (école)** — étape 1 faite (voir ci-dessus). Étape 2 faite aussi (fichiers, Ma semaine, emploi du temps ; réimporter l'emploi du temps après le 02/01/2027). Idée suivante possible : TD / cartes générés par Claude depuis les fichiers et notes d'un cours. — PAS seulement du code : management de projet, anglais, UX/UI, etc.

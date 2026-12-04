@@ -938,7 +938,9 @@ textarea.editor.ed-ctrl { cursor: pointer; }
 .tool-chip .tb { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: #fff; font: 700 0.72rem var(--font-body); }
 .tool-chip b { display: block; font-size: 0.86rem; font-weight: 600; line-height: 1.2; }
 .tool-chip small { display: block; font-size: 0.76rem; color: var(--muted); line-height: 1.2; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.md-box { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.md-box { border: 1px solid var(--line); border-radius: 8px; overflow: visible; background: var(--surface); }
+.md-box > .md-head { border-radius: 8px 8px 0 0; }
+.md-box > :last-child { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
 .md-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .md-head .n-tools { border: 0; padding: 0; background: transparent; }
 .md-area { display: block; width: 100%; min-height: 96px; max-height: 70vh; field-sizing: content; resize: vertical; border: 0; padding: 12px 14px; background: var(--surface); color: var(--ink); font: 14px/1.6 var(--font-mono); outline: none; }
@@ -964,6 +966,28 @@ textarea.editor.ed-ctrl { cursor: pointer; }
 .n-tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .n-tools button { min-width: 30px; height: 28px; padding: 0 7px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; font-size: 0.82rem; font-weight: 600; }
 .n-tools button:hover { background: var(--surface-2); color: var(--ink); }
+.tc-rouge { color: #d32f2f; }
+.tc-orange { color: #e8590c; }
+.tc-vert { color: #2b8a3e; }
+.tc-bleu { color: #1c64d9; }
+.tc-violet { color: #7b3fc4; }
+.tc-gris { color: #6b7280; }
+.hl-jaune { background: #fff1a8; }
+.hl-vert { background: #c9f2d0; }
+.hl-bleu { background: #cfe3ff; }
+.hl-rose { background: #ffd3e2; }
+.hl-orange { background: #ffdcbc; }
+.hl { color: inherit; padding: 0 2px; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.col-wrap { position: relative; display: inline-flex; }
+.n-tools .col-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1; }
+.col-btn i { display: block; width: 14px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #d32f2f, #e8590c, #2b8a3e, #1c64d9, #7b3fc4); }
+.col-pop { position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 8px 10px; display: grid; gap: 6px; min-width: 214px; }
+.col-pop[hidden] { display: none; }
+.col-pop .lab { font-size: 0.72rem; color: var(--muted); }
+.col-pop .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.n-tools .col-pop button.sw { min-width: 26px; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); font-size: 0.8rem; font-weight: 700; }
+.n-tools .col-pop button.sw:hover { transform: scale(1.1); background: var(--sw-bg, transparent); }
+.n-tools .col-pop button.sw.none { width: auto; border-radius: 6px; padding: 0 8px; color: var(--muted); }
 .n-tools .sep { width: 1px; background: var(--line); margin: 4px 4px; }
 .n-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .n-text { flex: 1; min-height: 160px; width: 100%; resize: none; border: 0; padding: 14px 16px; background: var(--surface); color: var(--ink); font: 14px/1.6 var(--font-mono); outline: none; }
@@ -1092,8 +1116,15 @@ function saveLocal() {
 /* ---------- helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* Couleurs dans les notes (04/12) : [texte]{rouge} = texte en couleur, [texte]{fond-jaune} ou ==texte== = surligné. */
+const TXT_COLORS = { rouge: "#d32f2f", orange: "#e8590c", vert: "#2b8a3e", bleu: "#1c64d9", violet: "#7b3fc4", gris: "#6b7280" };
+const HL_COLORS = { jaune: "#fff1a8", vert: "#c9f2d0", bleu: "#cfe3ff", rose: "#ffd3e2", orange: "#ffdcbc" };
+function mdColors(h) {
+  return h.replace(/\[([^\]\n]+)\]\{(fond-)?([a-z]+)\}/g, (all, t, f, c) => f ? (HL_COLORS[c] ? `<mark class="hl hl-${c}">${t}</mark>` : all) : TXT_COLORS[c] ? `<span class="tc-${c}">${t}</span>` : all)
+    .replace(/==([^=\n]+)==/g, '<mark class="hl hl-jaune">$1</mark>');
+}
 function inl(s) {
-  return String(s ?? "").split("`").map((part, i) => i % 2 ? `<code>${esc(part)}</code>` : esc(part).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>")).join("");
+  return String(s ?? "").split("`").map((part, i) => i % 2 ? `<code>${esc(part)}</code>` : mdColors(esc(part)).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>")).join("");
 }
 function mdCells(line) {
   const cells = []; let cur = ""; let tick = false;
@@ -3350,7 +3381,7 @@ function renderN() {
       <button class="btn sm ghost" data-act="nToggle" aria-label="Fermer le panneau">Fermer</button>
       <span class="n-sub">${logo(track(m.track), 16)} ${esc(m.title)}</span>
     </div>
-    ${write ? `<div class="n-tools" role="toolbar" aria-label="Mise en forme">${tools.map((t) => t[0] === "sep" ? `<span class="sep"></span>` : `<button type="button" data-act="nIns" data-k="${t[0]}" title="${t[2]}" aria-label="${t[2]}">${t[1]}</button>`).join("")}<span class="sep"></span><button type="button" data-act="nQuote" title="Surligne un passage du cours, puis clique ici pour le citer" style="font-weight:500">Citer</button></div>` : ""}
+    ${write ? `<div class="n-tools" role="toolbar" aria-label="Mise en forme">${tools.map((t) => t[0] === "sep" ? `<span class="sep"></span>` : `<button type="button" data-act="nIns" data-k="${t[0]}" title="${t[2]}" aria-label="${t[2]}">${t[1]}</button>`).join("")}<span class="sep"></span>${colTools()}<span class="sep"></span><button type="button" data-act="nQuote" title="Surligne un passage du cours, puis clique ici pour le citer" style="font-weight:500">Citer</button></div>` : ""}
     <div class="n-body">
       ${write ? `<textarea id="n-text" class="n-text" data-id="${esc(id)}" spellcheck="true" placeholder="Tes notes sur ce module, en markdown :\n\n## Ce que j'ai compris\n- …\n\n\`\`\`${noteLang(m) || "php"}\nton code\n\`\`\`\n\n| Mot | Sens |\n| --- | --- |\n\n- [ ] à revoir">${esc(text)}</textarea>`
         : `<div class="n-preview">${text.trim() ? `<div class="prose">${md(text)}</div>` : `<p class="muted">Rien encore. Passe sur <b>Écrire</b> pour commencer.</p>`}</div>`}
@@ -3371,7 +3402,17 @@ function nInsert(k, quoteText, target) {
   const nl = (pos) => (pos > 0 && v[pos - 1] !== "\n" ? "\n" : "");
   let ins, selFrom, selTo;
   const wrap = (l, r, ph) => { const t = sel || ph; ins = l + t + r; selFrom = l.length; selTo = l.length + t.length; };
-  if (k === "b") wrap("**", "**", "important");
+  if (k.startsWith("col:")) {
+    const c = k.slice(4); let body = sel || "texte";
+    const m0 = body.match(/^\[([^\]\n]+)\]\{(?:fond-)?[a-z]+\}$/) || body.match(/^==([^=\n]+)==$/); if (m0) body = m0[1];
+    const tail = v.slice(b).match(/^\]\{(?:fond-)?[a-z]+\}/);
+    if (sel && !m0 && v[a - 1] === "[" && tail) { a -= 1; b += tail[0].length; }
+    else if (!sel) { const around = v.slice(0, a).match(/\[([^\]\n]*)$/); const after = v.slice(b).match(/^([^\[\n]*)\]\{(?:fond-)?[a-z]+\}/); if (around && after) { a -= around[0].length; b += after[0].length; body = around[1] + after[1]; } }
+    if (!c) { ins = body; selFrom = 0; selTo = body.length; }
+    else { ins = `[${body}]{${c}}`; selFrom = 1; selTo = 1 + body.length; }
+    document.querySelectorAll(".col-pop").forEach((x) => (x.hidden = true));
+  }
+  else if (k === "b") wrap("**", "**", "important");
   else if (k === "code") wrap("`", "`", "code");
   else if (k === "link") { const t = sel || "texte du lien"; ins = `[${t}](https://)`; selFrom = t.length + 3; selTo = t.length + 11; }
   else if (k === "block") { const lang = noteLang(m); const pre = nl(a) + "```" + lang + "\n"; const body = sel || ""; ins = pre + body + "\n```\n"; selFrom = pre.length; selTo = pre.length + body.length; }
@@ -3538,9 +3579,17 @@ function linkChips(list, kind, id) {
 function linkForm(kind, id) {
   return `<form class="row link-form" data-form="ecLink" data-kind="${kind}" data-id="${esc(id)}"><input class="field" name="url" placeholder="Coller un lien : Canva, Miro, Figma, Notion, Drive, YouTube, Teams…" required style="flex:2;min-width:200px"><input class="field" name="titre" placeholder="Nom (facultatif)" style="flex:1;min-width:120px"><button class="btn sm">Ajouter le lien</button></form>`;
 }
+function colTools(target) {
+  const t = target ? `data-target="${target}"` : "";
+  const sw = (k, name, bg, fg, label) => `<button type="button" class="sw" data-act="nIns" data-k="${k}" ${t} style="background:${bg};color:${fg};--sw-bg:${bg}" title="${label}" aria-label="${label}">A</button>`;
+  return `<span class="col-wrap"><button type="button" class="col-btn" data-act="colOpen" title="Couleur et surligneur" aria-label="Couleur et surligneur" aria-haspopup="true"><span>A</span><i></i></button>
+    <span class="col-pop" hidden role="menu"><span class="lab">Couleur du texte</span><span class="row">${Object.entries(TXT_COLORS).map(([k, c]) => sw("col:" + k, k, "transparent", c, "Texte " + k)).join("")}</span>
+      <span class="lab">Surligner</span><span class="row">${Object.entries(HL_COLORS).map(([k, c]) => sw("col:fond-" + k, k, c, "#333", "Surligner en " + k)).join("")}</span>
+      <span class="row"><button type="button" class="sw none" data-act="nIns" data-k="col:" ${t}>Sans couleur</button></span></span></span>`;
+}
 function mdTools(target) {
   const tools = [["h", "T", "Titre"], ["b", "G", "Gras"], ["code", "`c`", "Code dans la ligne"], ["block", "{ }", "Bloc de code"], ["sep"], ["list", "•", "Liste"], ["check", "☐", "Case à cocher"], ["table", "▦", "Tableau"], ["quote", "❝", "Citation"], ["link", "🔗", "Lien"]];
-  return tools.map((t) => t[0] === "sep" ? `<span class="sep"></span>` : `<button type="button" data-act="nIns" data-k="${t[0]}" ${target ? `data-target="${target}"` : ""} title="${t[2]}" aria-label="${t[2]}">${t[1]}</button>`).join("");
+  return tools.map((t) => t[0] === "sep" ? `<span class="sep"></span>` : `<button type="button" data-act="nIns" data-k="${t[0]}" ${target ? `data-target="${target}"` : ""} title="${t[2]}" aria-label="${t[2]}">${t[1]}</button>`).join("") + `<span class="sep"></span>` + colTools(target);
 }
 function mdEditor(kind, id, field, text, placeholder) {
   const key = kind + ":" + id + ":" + field; const modes = state.ui.mdMode || (state.ui.mdMode = {});
@@ -5516,6 +5565,8 @@ async function edGoDef(ta, pos) {
   if (hit.ta !== ta) toast(`Défini dans ${edPath(hit.ta)} (Alt+← pour revenir)`);
 }
 function edGoBack() { const b = edNav.back.pop(); if (!b || !b.ta.isConnected) return false; edReveal(b.ta, b.pos, b.pos); return true; }
+document.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest(".col-wrap")) document.querySelectorAll(".col-pop:not([hidden])").forEach((x) => (x.hidden = true)); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".col-pop:not([hidden])").forEach((x) => (x.hidden = true)); });
 document.addEventListener("click", (e) => { const ta = e.target; if (!(e.ctrlKey || e.metaKey) || !ta.classList || !ta.classList.contains("editor")) return; const pos = edPosAt(ta, e.clientX, e.clientY); if (pos >= 0) { e.preventDefault(); edGoDef(ta, pos).catch(() => {}); } });
 document.addEventListener("mousemove", (e) => { const ta = e.target; if (ta.classList && ta.classList.contains("editor")) ta.classList.toggle("ed-ctrl", e.ctrlKey || e.metaKey); });
 function edHoverClose() { edHov.open = false; edHov.key = ""; const b = $("#ed-hover"); if (b) b.hidden = true; }
@@ -5835,6 +5886,7 @@ const ACTIONS = {
   fabQ() { fabSetOpen(false); qSetOpen(true); },
   nToggle() { nSetOpen(!nUi().open); },
   nMode(el) { const ta = $("#n-text"); if (ta) setNote(ta.dataset.id, ta.value); nUi().mode = el.dataset.mode; renderN(); if (el.dataset.mode === "write") { const t = $("#n-text"); if (t) t.focus(); } },
+  colOpen(el) { const pop = el.nextElementSibling; const open = pop.hidden; document.querySelectorAll(".col-pop").forEach((x) => (x.hidden = true)); pop.hidden = !open; },
   nIns(el) { nInsert(el.dataset.k, null, el.dataset.target ? $(el.dataset.target) : null); },
   nQuote() { const t = nSelAtClick || mainSelection(); nSelAtClick = ""; if (!t) { toast("Surligne d'abord un passage du cours, puis clique ici."); return; } nInsert("quoteText", t); },
   nAi() { return nAi(); },
