@@ -347,6 +347,14 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
 - Version Pages : `synthJournalSync` lit `ghf.repo/journal/` après `gistPull` au démarrage et au retour sur l'onglet (5 min mini),
   saute les fichiers déjà importés (`j.synthSha`). Partout : `synthBox()` en haut du Journal = « Coller une synthèse » (form
   `synthPaste`, date du sélecteur si le texte n'en a pas) + « Récupérer depuis GitHub » (`synthFetch`).
+- **Fiches mission (04/12)** : Claude Code écrit aussi `missions/<id>.md` (frontmatter `type: mission`, `id`, `titre`, `statut`,
+  `debut`, `fin`, `stack`, `notions` ; `## Contexte/Réalisé/Difficultés/Appris` ; `## Tâches` avec `### titre` + lignes
+  `statut:`/`ticket:`/`du:`/`au:` + sous-tâches en cases `- [ ]` + notes ; `## Historique` avec `### AAAA-MM-JJ`, `tâches: A, B`, puces).
+  `parseMission` / `applyMission` : mission retrouvée par `srcId` (id du fichier) ou titre, créée en `msyn-<id>` ; statut/dates
+  du fichier font foi, textes fusionnés (`synthImp`), tâches par `srcKey`/titre/ticket (id `ts<hash>`), notes = sous-tâches
+  (compteur ☑ n/m dans `tachesBlock`) ; historique → journal du jour (`j.missImp[missionId]`, `j.taches`). Importées par
+  `synthJournalSync` (dossier `missions/`, saut si `srcPath`+`synthSha` identiques) ou collées (détection `isMissionText`).
+  « Récupérer depuis GitHub » affiche toujours un message (en cours, déjà importé, dossier vide, erreur).
 
 ## Prochaines fonctionnalités validées par Ana (dans cet ordre)
 1. ~~Notes par module~~ : fait (voir ci-dessus).

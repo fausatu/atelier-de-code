@@ -4514,7 +4514,7 @@ function tachesBlock(m) {
     return `<li class="tk tk-${st === "faite" ? "faite" : st === "afaire" ? "afaire" : "actif"}"><div class="tk-row">
       <button class="tk-st tk-${st === "faite" ? "faite" : st === "afaire" ? "afaire" : "encours"}" data-act="tkCycle" data-ref="${esc(ref)}" title="Statut suivant (à faire → dev → test → review → terminée)" aria-label="Statut : ${T_STATUTS[st]}">${st === "faite" ? "✓" : st === "afaire" ? "" : "◐"}</button>
       <input class="tk-t" data-ec="titre" data-kind="tache" data-id="${esc(ref)}" value="${esc(x.titre)}" maxlength="200" aria-label="Tâche">
-      ${T_COURT[st] ? `<span class="tk-tag tk-${st}">${T_COURT[st]}</span>` : ""}${pl ? `<span class="muted small tk-pl">${esc(pl)}</span>` : ""}${x.ticket ? `<span class="chip ghost">${esc(x.ticket)}</span>` : ""}${nj ? `<span class="muted small">${nj} j.</span>` : ""}${String(x.notes || "").trim() ? `<span class="muted small" title="a des notes">✎</span>` : ""}
+      ${T_COURT[st] ? `<span class="tk-tag tk-${st}">${T_COURT[st]}</span>` : ""}${pl ? `<span class="muted small tk-pl">${esc(pl)}</span>` : ""}${x.ticket ? `<span class="chip ghost">${esc(x.ticket)}</span>` : ""}${nj ? `<span class="muted small">${nj} j.</span>` : ""}${(() => { const cs = String(x.notes || "").match(/^\s*[-*]\s*\[[ xX]\]/gm) || []; const ok = (String(x.notes || "").match(/^\s*[-*]\s*\[[xX]\]/gm) || []).length; return cs.length ? `<span class="muted small" title="sous-tâches">☑ ${ok}/${cs.length}</span>` : ""; })()}${String(x.notes || "").trim() ? `<span class="muted small" title="a des notes">✎</span>` : ""}
       <button class="tk-more" data-act="tkOpen" data-ref="${esc(ref)}" aria-expanded="${!!o}" title="Détails">${o ? "▴" : "▾"}</button></div>
       ${o ? `<div class="tk-det"><div class="row">${statusPick(T_STATUTS, st, "tkSet", { ref })}
         <label class="row small"><span class="muted">Ticket</span><input class="field" style="width:160px" data-ec="ticket" data-kind="tache" data-id="${esc(ref)}" value="${esc(x.ticket || "")}" placeholder="#123, JIRA-42…"></label>
@@ -4583,6 +4583,80 @@ function applySynthese(s, opts = {}) {
   j.ts = Date.now();
   return j;
 }
+/* ---------- Fiches mission de Claude Code (04/12) : atelier-fichiers/missions/<id>.md ----------
+   frontmatter type: mission, id, titre, statut, debut, fin, stack, notions ; ## Contexte / Réalisé / Difficultés / Appris ;
+   ## Tâches (### titre, lignes statut:/ticket:/du:/au:, sous-tâches en cases, notes) ; ## Historique (### AAAA-MM-JJ, tâches: …, puces). */
+const normT = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9#]+/g, " ").trim();
+function shortHash(s) { let h = 5381; for (const c of String(s)) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); }
+function isMissionText(txt) { const fm = String(txt || "").replace(/\r/g, "").match(/^---\n([\s\S]*?)\n---/); return !!(fm && /^\s*type\s*:\s*mission\s*$/im.test(fm[1])); }
+function tkStatutFrom(v) { const n = normT(v); return !n ? "" : /fait|termin|done|fini|livr/.test(n) ? "faite" : /review|relecture/.test(n) ? "en_review" : /test|recette/.test(n) ? "en_test" : /faire|todo|pas commenc/.test(n) ? "afaire" : "en_dev"; }
+function msStatutFrom(v) { const n = normT(v); return !n ? "" : /abandon/.test(n) ? "abandonnee" : /pause|attente/.test(n) ? "en_pause" : /termin|fait|done|livr|fini/.test(n) ? "terminee" : /review/.test(n) ? "en_review" : /test|recette/.test(n) ? "en_test" : "en_dev"; }
+const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+function parseMission(txt) {
+  txt = String(txt || "").replace(/\r\n?/g, "\n").trim();
+  const p = { id: "", titre: "", statut: "", debut: "", fin: "", stack: [], notions: [], contexte: "", realise: "", difficultes: "", appris: "", taches: [], histo: [] };
+  const fm = txt.match(/^---\n([\s\S]*?)\n---\s*(?:\n|$)/);
+  if (fm) { txt = txt.slice(fm[0].length); for (const l of fm[1].split("\n")) { const m = l.match(/^\s*([\wéè]+)\s*:\s*(.*)$/i); if (!m) continue; const k = normT(m[1]), v = m[2].trim().replace(/^["']|["']$/g, ""); if (k === "id") p.id = v; else if (k === "titre" || k === "title") p.titre = v; else if (k === "statut" || k === "status") p.statut = msStatutFrom(v); else if (k === "debut") p.debut = isDay(v) ? v : ""; else if (k === "fin") p.fin = isDay(v) ? v : ""; else if (k === "stack" || k === "notions") p[k] = v.split(",").map((s) => s.replace(/`/g, "").trim()).filter(Boolean); } }
+  const secKey = (h) => { const n = normT(h); return /^tache/.test(n) ? "taches" : /histor|journal|chrono/.test(n) ? "histo" : /context|besoin/.test(n) ? "contexte" : /difficult|bloqu|probleme/.test(n) ? "difficultes" : /appri/.test(n) ? "appris" : /realis|fait|livr/.test(n) ? "realise" : null; };
+  let sec = "realise", item = null; const buf = { contexte: [], realise: [], difficultes: [], appris: [] };
+  for (const l of txt.split("\n")) {
+    const h2 = l.match(/^##\s+(.+?)\s*$/); if (h2 && !/^###/.test(l)) { sec = secKey(h2[1]) || sec; item = null; continue; }
+    const h3 = l.match(/^###\s+(.+?)\s*$/);
+    if (sec === "taches") {
+      if (h3) { item = { titre: h3[1].replace(/^\[[ xX]\]\s*/, ""), statut: "", ticket: "", debut: "", fin: "", lines: [] }; p.taches.push(item); continue; }
+      if (!item) continue;
+      const kv = l.match(/^\s*(?:[-*]\s*)?(statut|status|ticket|du|au|debut|début|fin)\s*:\s*(.*)$/i);
+      if (kv) { const k = normT(kv[1]), v = kv[2].trim(); if (k === "statut" || k === "status") item.statut = tkStatutFrom(v); else if (k === "ticket") item.ticket = v; else if (k === "du" || k === "debut") item.debut = isDay(v) ? v : ""; else item.fin = isDay(v) ? v : ""; continue; }
+      item.lines.push(l); continue;
+    }
+    if (sec === "histo") {
+      if (h3) { const d = (h3[1].match(/\d{4}-\d{2}-\d{2}/) || [""])[0]; item = isDay(d) ? { date: d, taches: [], lines: [] } : null; if (item) p.histo.push(item); continue; }
+      if (!item) continue;
+      const tk = l.match(/^\s*(?:[-*]\s*)?t[aâ]ches?\s*:\s*(.*)$/i); if (tk) { item.taches.push(...tk[1].split(",").map((s) => s.trim()).filter(Boolean)); continue; }
+      item.lines.push(l); continue;
+    }
+    if (h3) { buf[sec].push(l.replace(/^###/, "####")); continue; }
+    buf[sec].push(l);
+  }
+  for (const k in buf) p[k] = buf[k].join("\n").trim();
+  for (const t of p.taches) { t.notes = t.lines.join("\n").trim(); delete t.lines; if (!t.statut) { const cs = t.notes.match(/^\s*[-*]\s*\[[ xX]\]/gm) || []; const ok = (t.notes.match(/^\s*[-*]\s*\[[xX]\]/gm) || []).length; t.statut = cs.length && ok === cs.length ? "faite" : ok ? "en_dev" : "afaire"; } }
+  for (const h of p.histo) { h.text = h.lines.join("\n").trim(); delete h.lines; }
+  p.titre = p.titre || p.id; return p;
+}
+function applyMission(p, opts = {}) {
+  if (!p.titre) return null;
+  const e = ent(); const key = normT(p.id || p.titre).replace(/ /g, "-").slice(0, 60); const del = e.deleted || [];
+  let m = e.missions.find((x) => x.srcId === key) || e.missions.find((x) => normT(x.titre) === normT(p.titre));
+  if (!m) {
+    const mid = "msyn-" + key; if (del.includes(mid) && !opts.manual) return null;
+    m = { id: del.includes(mid) ? "ms" + rid() : mid, titre: p.titre.slice(0, 160), statut: "en_dev", debut: p.debut || today(), fin: null, stack: [], notions: [], contexte: "", realise: "", difficultes: "", appris: "", liens: [], fichiers: [], taches: [], ts: Date.now() };
+    e.missions.push(m);
+  }
+  m.srcId = key; if (p.statut) m.statut = p.statut; if (p.debut) m.debut = p.debut; if (p.fin) m.fin = p.fin;
+  m.stack = [...new Set([...(m.stack || []), ...p.stack])]; m.notions = [...new Set([...(m.notions || []), ...p.notions])];
+  const imp = m.synthImp || {};
+  for (const k of ["contexte", "realise", "difficultes", "appris"]) { m[k] = synthMerge(m[k], imp[k], p[k]); imp[k] = p[k]; }
+  m.synthImp = imp;
+  const ts = taches(m); const tkFind = (titre, ticket) => { const n = normT(titre); return ts.find((x) => x.srcKey === n) || ts.find((x) => normT(x.titre) === n) || (ticket ? ts.find((x) => x.ticket && normT(x.ticket) === normT(ticket)) : null); };
+  for (const pt of p.taches) {
+    let t = tkFind(pt.titre, pt.ticket);
+    if (!t) { t = { id: "ts" + shortHash(m.id + "|" + normT(pt.titre)), titre: pt.titre.slice(0, 200), statut: "afaire", ticket: "", notes: "", ts: Date.now() }; ts.push(t); }
+    t.srcKey = normT(pt.titre); if (pt.statut) t.statut = pt.statut; if (pt.ticket) t.ticket = pt.ticket; if (pt.debut) t.debut = pt.debut; if (pt.fin) t.fin = pt.fin;
+    if (t.statut === "faite" && !t.fini) t.fini = pt.fin || today();
+    t.notes = synthMerge(t.notes, t.synthImp, pt.notes); t.synthImp = pt.notes; t.ts = Date.now();
+  }
+  for (const h of p.histo) {
+    let j = e.journal.find((x) => x.date === h.date);
+    if (!j) { const sid = "jsyn-" + h.date; if (del.includes(sid) && !opts.manual) continue; j = { id: del.includes(sid) ? "j" + rid() : sid, date: h.date, ts: Date.now(), fait: "", appris: "", bloque: "", notions: [], mission: "" }; e.journal.push(j); }
+    if (!j.mission) j.mission = m.id;
+    const ids = h.taches.map((n) => { const t = tkFind(n) || ts.find((x) => normT(x.titre).includes(normT(n)) || normT(n).includes(normT(x.titre))); return t && t.id; }).filter(Boolean);
+    if (j.mission === m.id) j.taches = [...new Set([...(j.taches || []), ...ids])];
+    const txt = h.text && j.mission !== m.id ? `**${m.titre} :**\n${h.text}` : h.text;
+    const mi = j.missImp || (j.missImp = {}); j.fait = synthMerge(j.fait, mi[m.id], txt); mi[m.id] = txt; j.ts = Date.now();
+  }
+  if (opts.sha) { m.synthSha = opts.sha; m.srcPath = opts.path; }
+  m.ts = Date.now(); return m;
+}
 const synthSync = { busy: 0, last: 0 };
 async function synthJournalSync(manual) {
   if (!standalone || !ghfOn()) { if (manual) toast("Récupérer depuis GitHub marche seulement sur ta version GitHub Pages, avec le dépôt de fichiers connecté (Synchroniser)."); return 0; }
@@ -4602,15 +4676,23 @@ async function synthJournalSync(manual) {
       if (applySynthese(s, { auto: !manual, sha: f.sha })) { n++; dates.push(s.date); }
       else if (j) { j.synthSha = f.sha; j.ts = Date.now(); }
     }
+    let mList; try { mList = await ghfApi("/contents/missions"); } catch (err) { if (err.notFound) mList = []; else throw err; }
+    const mFiles = (Array.isArray(mList) ? mList : []).filter((f) => f.type === "file" && /\.md$/i.test(f.name)); const mNoms = [];
+    for (const f of mFiles) {
+      if (ent().missions.some((x) => x.srcPath === f.path && x.synthSha === f.sha)) { deja.push(""); continue; }
+      const txt = await (await ghfApi("/contents/missions/" + encodeURIComponent(f.name), {}, true)).text();
+      const m = applyMission(parseMission(txt), { manual, sha: f.sha, path: f.path }); if (m) mNoms.push(m.titre);
+    }
+    if (mNoms.length) { persistAll(); refresh(); toast(mNoms.length === 1 ? `Mission « ${mNoms[0]} » mise à jour (tâches et journal).` : `${mNoms.length} missions mises à jour.`); if (!n) return mNoms.length; }
     if (n) { persistAll(); refresh(); toast(n === 1 ? `Synthèse du ${jourJour(dates[0])} ajoutée au journal.` : `${n} synthèses ajoutées au journal.`); }
-    else if (manual) toast(!files.length ? "Aucun fichier dans " + ghf.repo + "/journal : Claude Code a-t-il bien poussé ?" : deja.length ? `Rien de nouveau : la synthèse du ${jourJour(deja[deja.length - 1])} est déjà dans ton journal.` : "Pas de nouvelle synthèse dans " + ghf.repo + "/journal.");
+    else if (manual) toast(!files.length && !mFiles.length ? "Aucun fichier dans " + ghf.repo + "/journal : Claude Code a-t-il bien poussé ?" : deja.length ? (deja.filter(Boolean).length ? `Rien de nouveau : la synthèse du ${jourJour(deja.filter(Boolean).pop())} est déjà dans ton journal.` : "Rien de nouveau : tes missions sont déjà à jour.") : "Pas de nouvelle synthèse dans " + ghf.repo + "/journal.");
   } catch (err) { if (manual) toast("Synthèses : " + err.message); }
   finally { synthSync.busy = 0; }
   return n;
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") synthJournalSync(); });
 function synthBox() {
-  return `<details class="card stack synth-box" ${state.ui.synthOpen ? "open" : ""}><summary class="small"><b>Coller une synthèse de Claude Code</b> <span class="muted">· elle remplit l'entrée du jour (sans effacer ce que tu as écrit)</span></summary>
+  return `<details class="card stack synth-box" ${state.ui.synthOpen ? "open" : ""}><summary class="small"><b>Coller une synthèse ou une fiche mission de Claude Code</b> <span class="muted">· sans effacer ce que tu as écrit</span></summary>
       <form class="stack" data-form="synthPaste">
         <textarea class="field" name="texte" rows="7" required placeholder="---&#10;date: ${today()}&#10;mission: …&#10;---&#10;## Fait&#10;- …&#10;## Appris&#10;- …&#10;## Bloqué&#10;- …&#10;## Notions&#10;axios, useQuery" style="font-family:var(--font-mono);font-size:12px"></textarea>
         <div class="row"><span class="muted small">Sans date dans le texte : jour choisi au-dessus.</span><span class="spacer"></span>${standalone && ghfOn() ? `<button type="button" class="btn sm ghost" data-act="synthFetch">Récupérer depuis GitHub</button>` : ""}<button class="btn sm primary">Ajouter au journal</button></div>
@@ -5979,6 +6061,7 @@ document.addEventListener("submit", (e) => {
 });
 function handleForm(f, submitter) {
   const e = { submitter };
+  if (f.dataset.form === "synthPaste" && isMissionText(f.texte.value)) { const m = applyMission(parseMission(f.texte.value), { manual: true }); if (!m) { toast("Je n'ai pas trouvé de titre de mission dans ce texte."); return; } persistAll(); toast(`Mission « ${m.titre} » ajoutée (tâches et journal).`); location.hash = "#ms-" + m.id; return; }
   if (f.dataset.form === "synthPaste") { const sy = parseSynthese(f.texte.value); const j = applySynthese(sy, { date: ($("#ent-jdate") || {}).value || today() }); if (!j) { toast("Je n'ai rien trouvé à ajouter dans ce texte."); return; } state.ui.synthOpen = false; persistAll(); toast(`Synthèse ajoutée au journal du ${jourJour(j.date)}.`); location.hash = "#j-" + j.id; return; }
   if (f.dataset.form === "sbFile") { sbFileForm(f, e.submitter); return; }
   if (f.dataset.form === "dbg") { dbgAnalyse(f); return; }
