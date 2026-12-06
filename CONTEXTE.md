@@ -389,6 +389,14 @@ Demande d'Ana : **les questions ne doivent pas être les mêmes à chaque révis
   Deux colonnes seulement si le bloc fait ≥ 980 px (container query).
 - NB validate.py : `forms-compare L3` (« RHF : focus automatique sur le 1er champ en erreur ») échoue déjà avant le 03/12, à regarder.
 
+## Cours UX/UI : soutenance (hors atelier, 06/12)
+- Projet d'école d'Ana (caisse de boulangerie : créer une formule, TVA calculée depuis les produits). Rien dans ce dépôt :
+  dossier et texte de soutenance en Claude Docs, présentation Canva, Figma, Miro.
+- L'état à jour (liens, choix, résultats des tests, reste à faire) est dans la fiche du projet claude.ai
+  `claude/soutenance-ux-ui-etat.md` : la lire avant de reprendre ce sujet.
+- 06/12 : suggestions de relecture posées dans le dossier (à accepter par Ana), fiches dev Figma Product tile / Cart line
+  complétées avec le contenu de la formule, fautes corrigées dans les diapos 4, 9 et 10.
+
 ## Prochaines fonctionnalités validées par Ana (dans cet ordre)
 1. ~~Notes par module~~ : fait (voir ci-dessus).
 2. **Espace « Mes cours » (école)** — étape 1 faite (voir ci-dessus). Étape 2 faite aussi (fichiers, Ma semaine, emploi du temps ; réimporter l'emploi du temps après le 02/01/2027). Idée suivante possible : TD / cartes générés par Claude depuis les fichiers et notes d'un cours. — PAS seulement du code : management de projet, anglais, UX/UI, etc.
